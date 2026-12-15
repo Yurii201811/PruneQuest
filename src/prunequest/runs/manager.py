@@ -105,22 +105,33 @@ class RunManager:
         if os.path.isdir(candidate):
             return os.path.abspath(candidate)
 
-        # Search for matching run_id in runs_root subdirectories
+        # Check all manifests before considering results-only copies of a run.
+        results_only = []
         if os.path.isdir(runs_root):
             for entry in os.listdir(runs_root):
                 sub = os.path.join(runs_root, entry)
-                if os.path.isdir(sub):
-                    mf = os.path.join(sub, "manifest.json")
-                    if os.path.exists(mf):
-                        try:
-                            with open(mf, "r", encoding="utf-8") as f:
-                                data = json.load(f)
-                            if data.get("run_id") == run_id_or_path:
-                                return os.path.abspath(sub)
-                        except Exception:
-                            pass
+                if not os.path.isdir(sub):
+                    continue
+                manifest = os.path.join(sub, "manifest.json")
+                if not os.path.exists(manifest):
+                    results_only.append(sub)
+                elif cls._read_run_id(manifest) == run_id_or_path:
+                    return os.path.abspath(sub)
+
+        for sub in results_only:
+            if cls._read_run_id(os.path.join(sub, "results.json")) == run_id_or_path:
+                return os.path.abspath(sub)
 
         raise FileNotFoundError(f"Could not locate run directory for: '{run_id_or_path}'")
+
+    @staticmethod
+    def _read_run_id(path: str) -> Optional[str]:
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            return None
+        return data.get("run_id") if isinstance(data, dict) else None
 
     @classmethod
     def list_runs(

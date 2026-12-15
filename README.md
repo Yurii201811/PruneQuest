@@ -147,7 +147,7 @@ prunequest resume runs/qwen2_5_0_5b_instruct_20261111_120000
 
 ### Experiment & Run Management
 
-Easily discover, inspect, compare, and view structured event logs for previous optimization experiments without loading model weights:
+Discover, inspect, compare, and view structured event logs for previous optimization experiments without loading model weights. If a run directory has no `manifest.json`, you can use the run ID from `results.json` even after renaming the directory.
 
 ```bash
 # List all experiments (supports sorting by newest, oldest, compression, retention)

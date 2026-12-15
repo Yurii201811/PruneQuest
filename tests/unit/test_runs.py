@@ -61,6 +61,43 @@ def test_run_manager_get_run_details():
         assert details_path.run_id == "test_inspect_run"
 
 
+def test_results_only_run_resolves_by_listed_id(tmp_path):
+    run_dir = tmp_path / "archive"
+    run_dir.mkdir()
+    results = {"run_id": "recorded-57", "parameters_pruned_pct": 18.5}
+    (run_dir / "results.json").write_text(json.dumps(results), encoding="utf-8")
+
+    [summary] = RunManager.list_runs(runs_root=str(tmp_path))
+    assert summary.run_id == "recorded-57"
+    details = RunManager.get_run(summary.run_id, runs_root=str(tmp_path))
+    assert details.run_dir == str(run_dir)
+    assert details.run_id == summary.run_id
+    assert details.compression_pct == 18.5
+
+
+def test_manifest_id_takes_precedence_over_stale_results_id(tmp_path):
+    run_dir = tmp_path / "archive"
+    run_dir.mkdir()
+    (run_dir / "manifest.json").write_text('{"run_id": "current"}', encoding="utf-8")
+    (run_dir / "results.json").write_text('{"run_id": "stale"}', encoding="utf-8")
+
+    assert RunManager.resolve_run_dir("current", runs_root=str(tmp_path)) == str(run_dir)
+    with pytest.raises(FileNotFoundError):
+        RunManager.resolve_run_dir("stale", runs_root=str(tmp_path))
+
+
+def test_manifest_match_wins_over_results_only_copy(tmp_path, monkeypatch):
+    archive = tmp_path / "archive"
+    original = tmp_path / "original"
+    archive.mkdir()
+    original.mkdir()
+    (archive / "results.json").write_text('{"run_id": "shared"}', encoding="utf-8")
+    (original / "manifest.json").write_text('{"run_id": "shared"}', encoding="utf-8")
+    monkeypatch.setattr(os, "listdir", lambda path: ["archive", "original"])
+
+    assert RunManager.resolve_run_dir("shared", runs_root=str(tmp_path)) == str(original)
+
+
 def test_run_manager_compare_runs():
     with tempfile.TemporaryDirectory() as tmpdir:
         create_mock_run(tmpdir, "run_gsm_1", benchmark="gsm8k", compression_pct=10.0, retention_pct=99.0)
